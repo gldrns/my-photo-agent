@@ -295,13 +295,17 @@ def copy_unique(src: Path, dst_dir: Path) -> Path:
 
 
 def write_output(items: list[MediaItem], best: list[tuple[MediaItem, str]],
-                 summary: str, day: date, out_root: Path) -> Path:
+                 summary: str, day: date, out_root: Path,
+                 folders: dict[str, str] | None = None) -> Path:
+    """folders: {폴더 이름: 어떤 사진이 들어가는지}. 생략하면 기본 CATEGORIES."""
+    folders = dict(folders or CATEGORIES)
     day_dir = out_root / day.isoformat()
     day_dir.mkdir(parents=True, exist_ok=True)
 
-    grouped: dict[str, list[MediaItem]] = {c: [] for c in CATEGORIES}
+    grouped: dict[str, list[MediaItem]] = {c: [] for c in folders}
     for it in items:
-        grouped[it.category].append(it)
+        grouped.setdefault(it.category, []).append(it)
+        folders.setdefault(it.category, "")
         copy_unique(it.path, day_dir / it.category)
     for it, _ in best:
         copy_unique(it.path, day_dir / BEST_DIR)
@@ -317,7 +321,7 @@ def write_output(items: list[MediaItem], best: list[tuple[MediaItem, str]],
     ]
     for name, group in grouped.items():
         if group:
-            L.append(f"  [{name}] ({len(group)}개) — {CATEGORIES[name]}")
+            L.append(f"  [{name}] ({len(group)}개) — {folders[name]}")
     L.append(f"  [{BEST_DIR}] ({len(best)}개) — 오늘 가장 잘 나온 사진")
     L += ["", f"■ {BEST_DIR}"]
     for it, reason in best:

@@ -1,87 +1,109 @@
 # 📷 포토고 (PhotoGo)
 
-하루 동안 찍은 사진과 영상을 AI가 보고 **분류하고, 코멘트를 달고, 베스트컷을 골라주는** 나만의 에이전트입니다.
-
-내 PC에서 돌아가는 무료 AI 모델([Ollama](https://ollama.com) + `gemma3:4b`)을 사용합니다. **API 키나 요금이 필요 없고**, 사진이 외부로 전송되지 않습니다.
-
-## 넣는 것 → 나오는 것
+사진 폴더에 있는 사진과 영상을 AI가 보고 **날짜별로 분류하고, 코멘트를 달고, 베스트컷을 골라주는** 개인용 도구입니다.
 
 | 넣는 것 | 나오는 것 |
 |---|---|
-| 하루 동안 찍은 사진·영상 (클라우드 동기화 폴더) | 해당 날짜 폴더 |
-| | 찍은 사진의 분류 폴더 (음식, 풍경, 인물, 셀카, 반려동물, 일상, 스크린샷·문서) |
-| | `메모.txt` — 오늘의 한줄 코멘트, 폴더별로 어떤 사진이 들어가는지, 파일별 한줄 코멘트 |
+| 사진·영상이 있는 폴더 (휴대폰 사진, 클라우드 동기화 폴더 등) | 날짜 폴더 |
+| | 찍은 사진의 분류 폴더 (그날 사진에 맞게: 음식, 풍경, 인물 …) |
+| | `메모.txt` — 오늘의 한줄 코멘트, 폴더별로 어떤 사진이 들어가는지, 사진마다 한줄 코멘트 |
 | | `베스트컷/` — 그날 가장 잘 나온 사진 |
 
 ```
-output/
+사진폴더_포토고/
 └── 2026-12-11/
+    ├── 바다·해변/
     ├── 음식/
-    ├── 풍경/
-    ├── 인물/
     ├── 베스트컷/
     └── 메모.txt
 ```
 
-원본 파일은 건드리지 않고 **복사**만 합니다. 사진이 있는 분류 폴더만 만들어집니다.
+원본 사진은 건드리지 않고 **복사**만 합니다.
 
-## 동작 방식
+두 가지 방법으로 쓸 수 있습니다.
 
-1. **수집** — 입력 폴더에서 사진(jpg, png, heic …)과 영상(mp4, mov …)을 찾고, EXIF/영상 메타데이터로 촬영 날짜를 읽습니다.
-2. **미리보기** — 사진은 작은 썸네일로, 영상은 ffmpeg로 대표 장면을 뽑습니다. 이때 선명도(흔들림 정도)도 계산합니다.
-3. **분석 (로컬 AI)** — 한 장씩 AI에게 보여주고 설명, 분류, 점수(1~10), 한줄 코멘트를 받습니다.
-4. **베스트컷** — AI 점수(70%) + 선명도 순위(30%)로 고릅니다. 흐린 사진, 스크린샷, 영상은 제외됩니다.
-5. **출력** — 날짜 폴더에 분류 폴더·베스트컷을 만들고 `메모.txt`를 씁니다.
+| | A. Claude Code (추천) | B. 로컬 AI (Ollama) |
+|---|---|---|
+| 필요한 것 | Claude Pro 이상 + Claude 데스크톱 앱 | Ollama + 3.4GB 모델 |
+| 비용 | 요금제 안에서 (API 키 불필요) | 무료 |
+| 품질 | 좋음, 폴더도 그날에 맞게 정함 | 보통, 정해진 7개 폴더 |
+| 사용 | `/photogo` 라고 말하기 | 터미널 명령어 |
 
-속도: GTX 1050 Ti 기준 사진 한 장에 약 15초 (처음 한 장은 모델을 불러오느라 1분 정도).
+---
 
-## 설치
+## A. Claude Code로 쓰기 (추천)
 
-1. Python 패키지
+### 1. 준비 (처음 한 번)
+
+1. **Python 설치**: https://www.python.org/downloads/
+   설치 첫 화면에서 **"Add Python to PATH"를 꼭 체크**하세요.
+
+2. **포토고 내려받기**: 이 페이지 위쪽의 초록색 **Code → Download ZIP**을 누르고 압축을 원하는 곳에 풉니다.
+   (Git이 있다면 `git clone https://github.com/gldrns/my-photo-agent.git`)
+
+3. **설치**: 압축을 푼 `my-photo-agent` 폴더에서 PowerShell을 열고 실행합니다.
+   (폴더 빈 곳에서 Shift + 마우스 오른쪽 → "여기에 PowerShell 창 열기")
 
    ```powershell
-   pip install -r requirements.txt
+   powershell -ExecutionPolicy Bypass -File .\scripts\install-skill.ps1
    ```
 
-2. Ollama와 모델 (모델은 약 3.4GB)
+   Python 패키지를 설치하고 Claude Code에 `/photogo` 스킬을 등록합니다.
+   설치한 뒤에 `my-photo-agent` 폴더를 옮겼다면 이 명령을 다시 실행하세요.
 
-   ```powershell
-   winget install --id Ollama.Ollama -e
-   ```
+### 2. 사용
 
-   ```powershell
-   ollama pull gemma3:4b
-   ```
+Claude 데스크톱 앱의 **Code** 탭에서:
 
-3. 영상 처리를 위해 [ffmpeg](https://www.gyan.dev/ffmpeg/builds/)가 PATH에 있어야 합니다 (없으면 영상은 `기타`로 분류됩니다).
+```
+/photogo
+```
 
-## 클라우드 연결
+- **처음**: 정리할 사진 폴더, 결과 폴더, 베스트컷 개수를 대화로 정하면 바로 정리를 시작합니다.
+- **그다음부터**: `/photogo`만 입력하면 **아직 정리하지 않은 날짜**의 사진만 정리합니다.
+- "어제 사진 다시 정리해줘", "12월 11일 사진 정리해줘"처럼 날짜를 말해도 됩니다.
+- **폴더 바꾸기**: "포토고 사진 폴더 바꿔줘".
 
-구글 드라이브 / OneDrive / iCloud의 **PC용 동기화 앱**을 설치하면 클라우드 사진이 일반 폴더로 보입니다. 그 폴더를 입력으로 지정하세요.
+### 어떻게 동작하나요?
 
-- 구글 드라이브: `G:\내 드라이브\...`
-- OneDrive: `C:\Users\<이름>\OneDrive\사진\카메라 앨범`
-- iCloud: `C:\Users\<이름>\Pictures\iCloud Photos\Photos`
+1. `photogo_claude.py prepare` — 새 사진을 찾아 작은 썸네일로 만들고, **9장씩 한 장의 모음 이미지**로 합칩니다 (Pro 사용량 절약).
+2. Claude가 모음 이미지를 보고 분류 폴더·코멘트·베스트컷·오늘의 한줄을 정해 `data\.run\plan.json`에 씁니다.
+3. `photogo_claude.py apply` — 계획대로 날짜 폴더, 분류 폴더, 베스트컷, 메모.txt를 만듭니다.
 
-## 사용법
+사진이 많으면(하루 수백 장) Pro 사용 한도에 걸릴 수 있습니다. 150개가 넘으면 Claude가 날짜를 나눠서 할지 먼저 물어봅니다.
 
-Ollama 앱이 켜져 있어야 합니다 (설치 후 자동 실행, 트레이 아이콘).
+### 영상
+
+영상 미리보기를 만들려면 ffmpeg가 필요합니다. 없으면 영상은 파일명과 시각으로만 분류됩니다.
 
 ```powershell
-# 오늘 찍은 사진만 정리
-python photogo.py "C:\Users\me\OneDrive\사진\카메라 앨범" --date today
+winget install --id Gyan.FFmpeg -e
+```
 
-# 특정 날짜, 베스트컷 5장
-python photogo.py "G:\내 드라이브\Camera" --date 2026-12-11 --best 5
+---
 
-# 폴더 안의 모든 날짜를 날짜별로 정리
-python photogo.py ./photos -o ./정리결과
+## B. 로컬 AI(Ollama)로 쓰기
 
-# 다른 모델 사용 (먼저 ollama pull)
-python photogo.py ./photos --model qwen2.5vl:3b
+Claude 없이 내 PC의 무료 AI 모델로 돌립니다. 사진이 외부로 나가지 않습니다.
 
-# AI 없이 흐름만 테스트
-python photogo.py ./photos --dry-run
+```powershell
+pip install -r requirements.txt
+```
+
+```powershell
+winget install --id Ollama.Ollama -e
+```
+
+```powershell
+ollama pull gemma3:4b
+```
+
+```powershell
+# 오늘 찍은 사진만 정리 (Ollama 앱이 켜져 있어야 함)
+python photogo.py "<사진 폴더>" --date today
+
+# 폴더 안의 모든 날짜, 베스트컷 5장, 결과 폴더 지정
+python photogo.py "<사진 폴더>" --best 5 -o "<결과 폴더>"
 ```
 
 | 옵션 | 설명 |
@@ -92,23 +114,37 @@ python photogo.py ./photos --dry-run
 | `-m, --model` | Ollama 모델 이름 (기본 `gemma3:4b`) |
 | `--dry-run` | AI 없이 폴더/메모 생성만 테스트 |
 
-분류 폴더 이름과 설명은 `photogo.py`의 `CATEGORIES`에서 바꿀 수 있습니다.
+GTX 1050 Ti 기준 사진 한 장에 약 15초가 걸립니다. 분류 폴더는 `photogo.py`의 `CATEGORIES`에서 바꿀 수 있습니다.
+
+---
 
 ## 메모.txt 예시
 
 ```
 📷 포토고 — 2026년 12월 11일
 ========================================
-오늘의 한줄: 세상 모든 아름다움을 담은 하루, 덕분에 행복 충전 완료! ✨
+오늘의 한줄: 동굴에서 바다, 별밤까지 자연을 한 바퀴 돈 하루
 사진 9장 · 영상 1개
 
 ■ 폴더 안내
-  [풍경] (7개) — 하늘, 자연, 거리, 건물처럼 장소와 경치가 주인공인 사진
-  [일상] (1개) — 실내, 물건, 취미 등 소소한 일상의 순간
-  [스크린샷·문서] (2개) — 화면 캡처, 영수증, 메모, 문서·표지판 촬영 등 기록용 사진
+  [바다·해변] (4개) — 해변, 바위섬, 바닷속처럼 바다가 주인공인 사진
+  [동굴·산] (3개) — 동굴, 산비탈, 밤하늘 캠핑처럼 육지 자연 풍경
+  [스크린샷·기타] (3개) — 화면 캡처, 단색·테스트 화면 등 기록용 파일
   [베스트컷] (3개) — 오늘 가장 잘 나온 사진
 
 ■ 베스트컷
-  ★ img100.jpg — AI 점수 8/10 · 선명도 1위/8장 — 숨 막히는 절경에, 여기가 바로 천국인가 싶다!
-...
+  ★ img1.jpg — 달리는 사람과 바위섬이 물에 그대로 비친, 구도와 빛이 가장 좋은 컷
+  ★ img13.jpg — 은하수와 텐트 불빛의 대비가 인상적인 밤 풍경
+
+■ 바다·해변
+  🖼 12:34 img100.jpg — 동굴 액자 너머로 펼쳐진 황금빛 해변
+  ...
 ```
+
+## 구조
+
+- `photogo.py` — 사진 수집·썸네일·출력 공통 코드 + 로컬 AI(Ollama) 실행
+- `photogo_claude.py` — Claude Code용 도우미 (`config` / `show` / `prepare` / `apply`)
+- `skill/SKILL.md` — `/photogo` 스킬 (설치할 때 프로젝트 경로가 자동으로 들어감)
+- `scripts/install-skill.ps1` — 패키지 설치 + 스킬 등록
+- `data/` — 내 설정과 작업 파일 (`.gitignore`에 들어 있어 커밋되지 않음)
