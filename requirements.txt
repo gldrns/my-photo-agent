@@ -1,0 +1,4 @@
+anthropic>=2.20
+pillow
+pillow-heif
+pydantic>=2
